@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>वाहन सूट (Vehicle Exemption) प्रणाली — स्थानिक स्टोरेज आवृत्ती</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px 16px;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    .header, .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .header h1 { margin: 0; font-size: 1.35rem; }
+    .panel h2 { margin: 0 0 12px 0; font-size: 1.1rem; }
+    .badge {
+      display: inline-block;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .badge.admin { background: #dcfce7; color: #166534; }
+    .btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-primary { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: var(--danger); color: #ffffff; border-color: var(--danger); padding: 6px 10px; font-size: 0.82rem; }
+    .btn-danger:hover { background: var(--danger-hover); }
+    .grid-form { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 10px; }
+    @media (max-width: 600px) { .grid-form { grid-template-columns: 1fr; } }
+    input[type="text"], input[type="search"], input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .list { list-style: none; margin: 14px 0 0 0; padding: 0; }
+    .list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #f8fafc;
+    }
+    .veh-num { font-weight: 700; font-size: 1rem; letter-spacing: 0.5px; }
+    .veh-reason {
+      display: inline-block;
+      margin-left: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: #e2e8f0;
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+    .status-msg { font-size: 0.88rem; margin-top: 8px; color: var(--success); }
+    .error-msg { font-size: 0.88rem; margin-top: 8px; color: var(--danger); }
+    .muted-note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>वाहन सूट (Vehicle Exemption) यादी</h1>
+        <div style="margin-top: 6px;">
+          <span id="modeBadge" class="badge">कर्मचारी मोड (फक्त शोध)</span>
+        </div>
+      </div>
+      <div>
+        <button id="toggleAdminBtn" class="btn">अ‍ॅडमिन लॉगिन</button>
+        <button id="logoutAdminBtn" class="btn hidden">लॉगआउट (कर्मचारी मोड)</button>
+      </div>
+    </div>
+
+    <div id="loginPanel" class="panel hidden">
+      <h2>अ‍ॅडमिन पडताळणी (Admin PIN / Password)</h2>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <input id="adminPinInput" type="password" placeholder="अ‍ॅडमिन पासवर्ड टाका..." style="max-width: 280px;" />
+        <button id="confirmLoginBtn" class="btn btn-primary">प्रवेश करा</button>
+        <button id="cancelLoginBtn" class="btn">रद्द करा</button>
+      </div>
+      <div id="loginError" class="error-msg hidden">चुकीचा पासवर्ड! कृपया पुन्हा प्रयत्न करा.</div>
+    </div>
+
+    <div id="adminPanel" class="panel hidden">
+      <h2>अ‍ॅडमिन नियंत्रण — नवीन वाहन जोडा / डेटा व्यवस्थापन</h2>
+      <form id="addVehicleForm" class="grid-form">
+        <input id="vehNumberInput" type="text" placeholder="वाहन क्रमांक (उदा. MH14FM0189)" required />
+        <input id="vehReasonInput" type="text" placeholder="सूट कारण (उदा. रुग्णवाहिका / सरकारी वाहन)" required />
+        <button type="submit" class="btn btn-primary">+ वाहन जोडा</button>
+      </form>
+      <div id="adminStatus" class="status-msg hidden"></div>
+
+      <div class="toolbar">
+        <button id="exportJsonBtn" class="btn">JSON फाइल डाउनलोड (Export)</button>
+        <label class="btn" style="cursor: pointer;">
+          JSON फाइल अपलोड (Import)
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+        <button id="changePinBtn" class="btn">अ‍ॅडमिन पासवर्ड बदला</button>
+      </div>
+      <p class="muted-note">
+        <strong>कर्मचाऱ्यांसाठी शेअरिंग पद्धत:</strong> बदल केल्यानंतर JSON फाइल डाउनलोड करा आणि ती कर्मचाऱ्यांच्या डिव्हाइसवर इम्पोर्ट करा.
+      </p>
+    </div>
+
+    <div class="panel">
+      <h2>सूट प्राप्त वाहने शोधा</h2>
+      <input
+        id="searchInput"
+        type="search"
+        placeholder="वाहन क्रमांक (उदा. MH14) किंवा सूट प्रकार शोधा..."
+        aria-label="वाहन सूट शोधा"
+      />
+      <div id="countLabel" class="muted-note"></div>
+      <ul id="exemptionList" class="list"></ul>
+      <p id="emptyMsg" class="muted-note hidden" style="text-align: center; padding: 14px 0;">
+        जुळणारी कोणतीही वाहन सूट सापडली नाही.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "vehicle_exemptions_v1";
+    const PIN_HASH_KEY = "vehicle_admin_pin_hash_v1";
+    // Default PIN: "admin1234" (SHA-256)
+    const DEFAULT_PIN_HASH = "ac9689e2272427085e35b9d3e3e8be88cb3d895403af4710fe044f3667853802";
+
+    const INITIAL_VEHICLES = [
+      { number: "MH14FM0189", reason: "रुग्णवाहिका / आपत्कालीन सेवा" },
+      { number: "MH26AF2225", reason: "अग्निशमन / प्रशासकीय वाहन" },
+      { number: "MH12AB1234", reason: "सूट पास (Exemption Pass)" }
+    ];
+
+    let isAdmin = false;
+    let vehicles = loadVehicles();
+
+    function loadVehicles() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_VEHICLES));
+          return [...INITIAL_VEHICLES];
+        }
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [...INITIAL_VEHICLES];
+      } catch {
+        return [...INITIAL_VEHICLES];
+      }
+    }
+
+    function saveVehicles() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(vehicles));
+    }
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    function getStoredPinHash() {
+      return localStorage.getItem(PIN_HASH_KEY) || DEFAULT_PIN_HASH;
+    }
+
+    function normalizeVehicleNumber(num) {
+      return num.toUpperCase().replace(/\s+/g, "").trim();
+    }
+
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById("adminStatus");
+      el.textContent = msg;
+      el.className = isError ? "error-msg" : "status-msg";
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 4000);
+    }
+
+    function updateModeUI() {
+      const badge = document.getElementById("modeBadge");
+      const toggleBtn = document.getElementById("toggleAdminBtn");
+      const logoutBtn = document.getElementById("logoutAdminBtn");
+      const adminPanel = document.getElementById("adminPanel");
+      const loginPanel = document.getElementById("loginPanel");
+
+      if (isAdmin) {
+        badge.textContent = "अ‍ॅडमिन मोड (जोडणे व हटवणे सक्रिय)";
+        badge.classList.add("admin");
+        toggleBtn.classList.add("hidden");
+        logoutBtn.classList.remove("hidden");
+        adminPanel.classList.remove("hidden");
+        loginPanel.classList.add("hidden");
+      } else {
+        badge.textContent = "कर्मचारी मोड (फक्त शोध)";
+        badge.classList.remove("admin");
+        toggleBtn.classList.remove("hidden");
+        logoutBtn.classList.add("hidden");
+        adminPanel.classList.add("hidden");
+      }
+      renderList(document.getElementById("searchInput").value);
+    }
+
+    function renderList(filterText = "") {
+      const query = filterText.trim().toLowerCase();
+      const listEl = document.getElementById("exemptionList");
+      const emptyMsg = document.getElementById("emptyMsg");
+      const countLabel = document.getElementById("countLabel");
+
+      const filtered = vehicles.filter(
+        (v) =>
+          v.number.toLowerCase().includes(query) ||
+          v.reason.toLowerCase().includes(query)
+      );
+
+      countLabel.textContent = `एकूण सूट प्राप्त वाहने: ${vehicles.length} | दिसत असलेली: ${filtered.length}`;
+      listEl.innerHTML = "";
+
+      if (filtered.length === 0) {
+        emptyMsg.classList.remove("hidden");
+        return;
+      }
+      emptyMsg.classList.add("hidden");
+
+      filtered.forEach((v) => {
+        const li = document.createElement("li");
+        const left = document.createElement("div");
+
+        const numSpan = document.createElement("span");
+        numSpan.className = "veh-num";
+        numSpan.textContent = v.number;
+
+        const reasonSpan = document.createElement("span");
+        reasonSpan.className = "veh-reason";
+        reasonSpan.textContent = v.reason;
+
+        left.appendChild(numSpan);
+        left.appendChild(reasonSpan);
+        li.appendChild(left);
+
+        if (isAdmin) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-danger";
+          delBtn.textContent = "हटवा (Delete)";
+          delBtn.addEventListener("click", () => {
+            if (!isAdmin) return;
+            vehicles = vehicles.filter((item) => item.number !== v.number);
+            saveVehicles();
+            renderList(document.getElementById("searchInput").value);
+            showStatus(`वाहन ${v.number} यादीतून काढले आहे.`);
+          });
+          li.appendChild(delBtn);
+        }
+
+        listEl.appendChild(li);
+      });
+    }
+
+    document.getElementById("toggleAdminBtn").addEventListener("click", () => {
+      document.getElementById("loginPanel").classList.remove("hidden");
+      document.getElementById("loginError").classList.add("hidden");
+      document.getElementById("adminPinInput").value = "";
+      document.getElementById("adminPinInput").focus();
+    });
+
+    document.getElementById("cancelLoginBtn").addEventListener("click", () => {
+      document.getElementById("loginPanel").classList.add("hidden");
+    });
+
+    document.getElementById("confirmLoginBtn").addEventListener("click", async () => {
+      const pin = document.getElementById("adminPinInput").value;
+      const hash = await sha256Hex(pin);
+      if (hash === getStoredPinHash()) {
+        isAdmin = true;
+        document.getElementById("loginError").classList.add("hidden");
+        updateModeUI();
+      } else {
+        document.getElementById("loginError").classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("logoutAdminBtn").addEventListener("click", () => {
+      isAdmin = false;
+      updateModeUI();
+    });
+
+    document.getElementById("addVehicleForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!isAdmin) return;
+      const num = normalizeVehicleNumber(document.getElementById("vehNumberInput").value);
+      const reason = document.getElementById("vehReasonInput").value.trim();
+      if (!num || !reason) return;
+
+      if (vehicles.some((v) => v.number === num)) {
+        showStatus(`वाहन ${num} आधीच यादीत आहे!`, true);
+        return;
+      }
+
+      vehicles.unshift({ number: num, reason });
+      saveVehicles();
+      document.getElementById("vehNumberInput").value = "";
+      document.getElementById("vehReasonInput").value = "";
+      renderList(document.getElementById("searchInput").value);
+      showStatus(`वाहन ${num} यशस्वीरित्या जोडले गेले.`);
+    });
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!isAdmin) return;
+      const blob = new Blob([JSON.stringify(vehicles, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "vehicle-exemptions.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus("JSON फाइल डाउनलोड झाली.");
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", (e) => {
+      if (!isAdmin) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data)) throw new Error("Invalid JSON");
+          vehicles = data
+            .filter((item) => item && item.number && item.reason)
+            .map((item) => ({
+              number: normalizeVehicleNumber(String(item.number)),
+              reason: String(item.reason).trim()
+            }));
+          saveVehicles();
+          renderList(document.getElementById("searchInput").value);
+          showStatus(`${vehicles.length} वाहने JSON मधून इम्पोर्ट केली गेली.`);
+        } catch {
+          showStatus("अवैध JSON फाइल! कृपया योग्य फॉरमॅट अपलोड करा.", true);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("changePinBtn").addEventListener("click", async () => {
+      if (!isAdmin) return;
+      const newPin = prompt("नवीन अ‍ॅडमिन पासवर्ड टाका (किमान 6 अक्षरे):");
+      if (!newPin || newPin.trim().length < 6) {
+        showStatus("पासवर्ड किमान 6 अक्षरांचा असावा.", true);
+        return;
+      }
+      const newHash = await sha256Hex(newPin.trim());
+      localStorage.setItem(PIN_HASH_KEY, newHash);
+      showStatus("नवीन अ‍ॅडमिन पासवर्ड जतन केला गेला.");
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      renderList(e.target.value);
+    });
+
+    updateModeUI();
+  </script>
+</body>
+</html>
